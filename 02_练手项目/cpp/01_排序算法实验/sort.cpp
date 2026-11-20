@@ -1,6 +1,7 @@
 #include <iostream>
 #include<vector>
 #include<algorithm>
+#include <chrono>
 template<typename T>
 void insertion_sort(T* begin,T* end){
     T* key=begin+1;
@@ -61,11 +62,36 @@ void heap_sort(T*begin,T*end){
             sift_down(begin,n,0);
         }
 }
-int main(){
-    std::vector<int> v={3,1,3,54,1,5,1,3,5,1,2,5,9,1,21};
-    int n=v.size();
-    heap_sort(v.data(), v.data()+v.size());
-    for(int i=0;i<n;i++){
-        std::cout<<v[i]<<' ';
+template<typename T>
+void introsort_loop(T* begin, T* end, int depth){
+        if(end-begin>16){
+            if(depth==0) {heap_sort(begin, end);return;}
+            T* p = partition(begin, end);
+            depth--;
+            introsort_loop(begin,p,depth);
+            introsort_loop(p+1,end,depth);
+        }
     }
+template<typename T>
+void intro_sort(T*begin,T*end){
+    if (end - begin < 2) return;
+    int depth=2 * std::__lg(end - begin);
+    introsort_loop(begin,end,depth);
+    insertion_sort(begin, end);
+}    
+int main(){
+const int N = 20000000;
+std::vector<int> base(N);
+for (auto& x : base) x = rand();
+
+double best = 1e18;
+for (int r = 0; r < 5; ++r) {
+    auto v = base;                  // 每次重新拷贝
+    auto t0 = std::chrono::steady_clock::now();
+    intro_sort(v.data(), v.data() + v.size());
+    auto t1 = std::chrono::steady_clock::now();
+    double ms = std::chrono::duration<double,std::milli>(t1-t0).count();
+    if (ms < best) best = ms;
+}
+std::cout << best << '\n';
 }
