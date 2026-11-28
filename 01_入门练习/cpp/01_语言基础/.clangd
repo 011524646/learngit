@@ -1,0 +1,62 @@
+# clangd 配置 —— 让编辑器别乱报
+#
+# ⚠️ 判据永远是：`g++ -Wall -Wextra` 干净吗？
+#    clangd 有自己的解析器和缓存，GCC 16 太新，它经常解析不对。
+#    两者冲突时，信编译器。
+#
+# ===========================================================================
+# 背景：为什么 clangd 在 GCC 16 上会误报
+#
+# 两层问题，都在 libstdc++ 的头文件里：
+#
+# ① bits/basic_string.h 第 724-730 行
+#      #if __cpp_deduction_guides && ! defined _GLIBCXX_DEFINING_STRING_INSTANTIATIONS
+#          template<typename = _RequireAllocator<_Alloc>>
+#      #endif
+#          basic_string(const _CharT* __s, const _Alloc& __a = _Alloc())
+#    clang 推不出 _RequireAllocator → 把这个构造函数整个忽略 →
+#    `std::string s = "abc";` 报 "No viable conversion from 'const char[4]'"
+#
+# ② bits/allocator.h 第 300-303 行
+#      #if _GLIBCXX_EXTERN_TEMPLATE
+#        extern template class allocator<char>;
+#      #endif
+#    「显式实例化声明」= 别在这儿实例化，实例在别处编好了。
+#    g++ 知道它在 libstdc++ 的二进制里；clangd 不链接 libstdc++，
+#    所以 std::allocator<char> 永远是「不完整类型」。
+#
+#    （这个宏关不掉：c++config.h 第 292 行无条件 #define 成 1。）
+#
+# 结论：这不是配置能修好的，是 clang 前端和 GCC 16 的库不兼容。
+#       两条路：升级 clangd（新 clang 支持更好），或者把误报静音。
+# ===========================================================================
+
+CompileFlags:
+  Add:
+    - -std=c++17
+    - -Wall
+    - -Wextra
+    # 让 ① 那个构造函数回到「非模板」形态，clang 才认得出来
+    - -U__cpp_deduction_guides
+    # ↓ 带版本号的路径，GCC 一升级就失效。
+    #   更稳的做法是在 VSCode 的 settings.json 里加：
+    #       "clangd.arguments": ["--query-driver=C:/mingw64/bin/g++.exe"]
+    #   让 clangd 直接去问 g++ 系统头文件在哪。
+    - -IC:/mingw64/include/c++/16.1.0
+    - -IC:/mingw64/include/c++/16.1.0/x86_64-w64-mingw32
+    - -IC:/mingw64/include/c++/16.1.0/backward
+    - -IC:/mingw64/x86_64-w64-mingw32/include
+
+# ---------------------------------------------------------------------------
+# 把上面两个已知误报静音。
+#
+# 为什么敢静音：这两条在 g++ 下从来不出现，而 g++ 才是权威。
+# 代价：万一同名的错误是真的，clangd 也不提示了 ——
+#       但你本来就该看 g++ 的输出，所以可以接受。
+#
+# 想彻底清静就把列表换成：  Suppress: '*'
+# ---------------------------------------------------------------------------
+Diagnostics:
+  Suppress:
+    - typecheck_nonviable_condition      # ① 的 "no viable conversion"
+    - invalid_incomplete_type_use        # ② 的 "incomplete type"

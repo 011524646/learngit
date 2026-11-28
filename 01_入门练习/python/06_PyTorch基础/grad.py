@@ -34,7 +34,6 @@ a=0.01
 while(loss.sum()>1):
     y_prd=x_*w_+b_
     loss=(y_prd-y_true)**2
-
     if w_.grad is not None:
         w_.grad.zero_()
     if b_.grad is not None:
