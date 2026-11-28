@@ -1,2 +1,28 @@
+# Python
+__pycache__/
 *.pyc
-.vscode
+.ipynb_checkpoints/
+
+# C / C++ 编译产物
+*.exe
+*.o
+*.obj
+*.out
+*.dll
+*.a
+
+# 构建目录
+build/
+dist/
+
+# 模型权重与数据
+*.pt
+*.pth
+*.onnx
+data/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
