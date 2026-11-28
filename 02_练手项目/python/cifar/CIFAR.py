@@ -1,14 +1,17 @@
 from pathlib import Path
 import time
-
-from pathlib import Path
-import time
-
 import torch
 from torch import nn
 from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, transforms
+import argparse
 
+ap = argparse.ArgumentParser()
+ap.add_argument("--epochs", type=int, default=3)
+ap.add_argument("--lr", type=float, default=1e-3)
+ap.add_argument("--batch-size", type=int, default=64)
+ap.add_argument("--ckpt", type=str, default="cifar_net.pt")
+args = ap.parse_args()
 # ---------- 1. 数据 ----------
 DATA = str(Path(__file__).resolve().parent / "data")
 
@@ -18,6 +21,7 @@ tf = transforms.Compose([
                          (0.2470, 0.2435, 0.2616)),
 ])
 
+
 train_ds = datasets.CIFAR10(root=DATA, train=True, download=False, transform=tf)
 test_ds = datasets.CIFAR10(root=DATA, train=False, download=False, transform=tf)
 
@@ -26,7 +30,7 @@ g = torch.Generator().manual_seed(0)
 idx = torch.randperm(len(train_ds), generator=g)
 val_idx, tr_idx = idx[:5000], idx[5000:]
 
-tr_dl = DataLoader(Subset(train_ds, tr_idx), batch_size=64, shuffle=True)
+tr_dl = DataLoader(Subset(train_ds, tr_idx),  batch_size=args.batch_size, shuffle=True)
 va_dl = DataLoader(Subset(train_ds, val_idx), batch_size=256)
 
 
@@ -49,11 +53,11 @@ class Net(nn.Module):
 # ---------- 3. 训练准备 ----------
 device = "cuda" if torch.cuda.is_available() else "cpu"
 net = Net().to(device)
-opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+opt = torch.optim.Adam(net.parameters(), lr=args.lr)
 lossf = nn.CrossEntropyLoss()
 
 # ---------- 4. 训练 ----------
-EPOCHS = 3
+EPOCHS = args.epochs
 for ep in range(EPOCHS):
     # ---- 训练 ----
     net.train()
@@ -83,6 +87,6 @@ for ep in range(EPOCHS):
           f"val {vcor/vtot:.4f} {time.time()-t0:.0f}s")
 
 # ---------- 5. 保存 ----------
-ckpt = Path(__file__).resolve().parent / "cifar_net.pt"
+ckpt = Path(__file__).resolve().parent / args.ckpt
 torch.save(net.state_dict(), str(ckpt))
 print("saved:", ckpt)
